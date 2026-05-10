@@ -5,7 +5,7 @@
     <transition name="fade">
       <div v-if="isLoading" class="loading-overlay">
         <div class="spinner"></div>
-        <div class="loading-text">Processing Data...</div>
+        <div class="loading-text">{{ loadingMessage }}</div>
       </div>
     </transition>
 
@@ -13,15 +13,13 @@
       <div class="brand">SECURE JSONATA STUDIO</div>
 
       <div v-if="error" :class="['nav-error-center', errorSourceClass]">
-        <span class="error-icon">{{
-          errorSource === "input" ? "!" : "?"
-        }}</span>
+        <span class="error-icon">⚡</span>
         <div class="error-scroll-container">
           <div class="error-scroll-text">
-            <strong>{{ errorSource.toUpperCase() }}:</strong> {{ error }}
+            <strong>ERROR:</strong> {{ error }}
           </div>
         </div>
-        <button @click="error = null" class="clear-err-btn">X</button>
+        <button @click="error = null" class="clear-err-btn">×</button>
       </div>
 
       <div class="actions">
@@ -30,10 +28,10 @@
           class="btn btn-outline"
           :class="{ 'active-btn': isDetached }"
         >
-          {{ isDetached ? "Attach" : "Detach" }}
+          {{ isDetached ? "📥 Attach" : "↗️ Detach" }}
         </button>
         <button @click.stop="showHistoryModal = true" class="btn btn-outline">
-          History
+          📜 History
         </button>
 
         <div class="dropdown-wrapper">
@@ -41,7 +39,7 @@
             @click.stop="showOptions = !showOptions"
             class="btn btn-outline"
           >
-            Options
+            ⚙️ Options
           </button>
           <transition name="fade">
             <div
@@ -50,23 +48,20 @@
               v-click-outside="closeOptions"
             >
               <button @click="toggleThemeAndClose" class="dropdown-item">
-                {{ isDark ? "Light" : "Dark" }}
+                {{ isDark ? "☀️ Light" : "🌙 Dark" }}
               </button>
               <label class="dropdown-item m-0 cursor-pointer"
-                >Upload <input type="file" @change="handleFileUpload" hidden
+                >📤 Upload <input type="file" @change="handleFileUpload" hidden
               /></label>
               <button @click="beautifyAndClose" class="dropdown-item">
-                Beautify
+                ✨ Beautify
               </button>
               <button @click="xmlToAndClose" class="dropdown-item">
-                XML to JSON
-              </button>
-              <button @click="openAboutAndClose" class="dropdown-item">
-                About Me
+                🔄 XML ➔ JSON
               </button>
               <div class="dropdown-divider"></div>
               <button @click="clearAndClose" class="dropdown-item text-danger">
-                Clear All
+                🗑️ Clear All
               </button>
             </div>
           </transition>
@@ -98,7 +93,7 @@
                 ></transition
               >
               <button v-if="result" @click="copyResult" class="btn-copy-top">
-                Copy
+                📋 Copy
               </button>
             </div>
           </div>
@@ -114,8 +109,8 @@
       @mousedown="startDrag"
     >
       <div class="floating-header">
-        <div class="drag-handle">JSONata Editor</div>
-        <button @click="toggleDetach" class="floating-close-btn">X</button>
+        <div class="drag-handle">⠿ JSONata Editor</div>
+        <button @click="toggleDetach" class="floating-close-btn">×</button>
       </div>
       <div class="floating-body">
         <div ref="detachedEditorContainer" class="editor-box-floating"></div>
@@ -134,7 +129,7 @@
             <div class="d-flex gap-2">
               <button @click="clearHistory" class="mini-btn">Clear All</button>
               <button @click="showHistoryModal = false" class="modal-close-btn">
-                X
+                ×
               </button>
             </div>
           </div>
@@ -147,76 +142,6 @@
               class="history-card"
             >
               <code class="history-code">{{ item }}</code>
-            </div>
-          </div>
-        </div>
-      </div>
-    </transition>
-
-    <transition name="fade">
-      <div
-        v-if="showAboutModal"
-        class="modal-overlay"
-        @click.self="showAboutModal = false"
-      >
-        <div class="history-modal">
-          <div class="modal-header">
-            <h5 class="m-0">About Me</h5>
-            <button @click="showAboutModal = false" class="modal-close-btn">
-              X
-            </button>
-          </div>
-          <div class="modal-body">
-            <div class="history-card">
-              <strong>{{ aboutProfile.name }}</strong>
-              <div class="mt-1">{{ aboutProfile.role }}</div>
-              <div class="mt-2">{{ aboutProfile.bio }}</div>
-            </div>
-            <div class="history-card">
-              <strong>Connect With Me</strong>
-              <div class="mt-1">
-                <a
-                  :href="aboutProfile.linkedin"
-                  class="social-link-btn"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label="Open LinkedIn profile"
-                  title="LinkedIn"
-                >
-                  in
-                </a>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </transition>
-
-    <transition name="fade">
-      <div
-        v-if="showIntroModal"
-        class="modal-overlay"
-        @click.self="dismissIntroModal"
-      >
-        <div class="intro-modal-box">
-          <div class="intro-header">
-            <h5>Welcome to Secure Jsonata Studio</h5>
-          </div>
-          <div class="intro-content">
-            <p>Jsonata is a query language for transforming JSON data.</p>
-            <p>Learn the basics before getting started:</p>
-            <div class="intro-button-group">
-              <a
-                href="https://docs.jsonata.org/overview.html"
-                target="_blank"
-                rel="noopener noreferrer"
-                class="intro-link-btn"
-              >
-                Learn Jsonata
-              </a>
-              <button @click="dismissIntroModal" class="intro-skip-btn">
-                Skip
-              </button>
             </div>
           </div>
         </div>
@@ -237,21 +162,14 @@ import {
 import { Splitpanes, Pane } from "splitpanes";
 import "splitpanes/dist/splitpanes.css";
 import loader from "@monaco-editor/loader";
-import * as monaco from "monaco-editor/esm/vs/editor/editor.api";
-import "monaco-editor/esm/vs/basic-languages/javascript/javascript.contribution";
-import "monaco-editor/esm/vs/language/json/monaco.contribution";
-import editorWorker from "monaco-editor/esm/vs/editor/editor.worker?worker";
-import jsonWorker from "monaco-editor/esm/vs/language/json/json.worker?worker";
-import tsWorker from "monaco-editor/esm/vs/language/typescript/ts.worker?worker";
 import jsonata from "jsonata";
-import { XMLParser, XMLValidator } from "fast-xml-parser";
+import convert from "xml-js";
 
 const isDark = ref(false);
 const isDetached = ref(false);
 const isLoading = ref(false);
+const loadingMessage = ref("Processing...");
 const showHistoryModal = ref(false);
-const showAboutModal = ref(false);
-const showIntroModal = ref(false);
 const showOptions = ref(false);
 const showCopyToast = ref(false);
 const inputData = ref("");
@@ -259,33 +177,21 @@ const expression = ref("$");
 const result = ref("");
 const error = ref(null);
 const errorSource = ref("");
-const parseStoredHistory = () => {
-  try {
-    const raw = localStorage.getItem("jsonata_history_v3");
-    const parsed = JSON.parse(raw || "[]");
-    return Array.isArray(parsed)
-      ? parsed.filter((item) => typeof item === "string")
-      : [];
-  } catch {
-    return [];
-  }
-};
-const history = ref(parseStoredHistory());
+const history = ref(
+  JSON.parse(localStorage.getItem("jsonata_history_v3") || "[]"),
+);
 const errorSourceClass = computed(() =>
   errorSource.value === "input" ? "err-input" : "err-query",
 );
-const aboutProfile = {
-  name: "Biswajit Pradhan",
-  role: "Developer of Secure Jsonata Studio",
-  bio: "Thanks for using this app. If you want to add some more features you can connect with me.",
-  linkedin: "https://www.linkedin.com/in/biswajit-pradhan-1a4a7b1b1/",
-};
+
+const cachedSchema = ref(null);
 
 const inputEditorContainer = ref(null);
 const editorContainer = ref(null);
 const resultContainer = ref(null);
 const detachedEditorContainer = ref(null);
 let inputEditor, queryEditor, resultEditor, monacoInstance;
+let worker = null;
 
 const vClickOutside = {
   mounted(el, binding) {
@@ -302,26 +208,14 @@ const vClickOutside = {
 const closeOptions = () => {
   showOptions.value = false;
 };
-const openAboutAndClose = () => {
-  showAboutModal.value = true;
-  showOptions.value = false;
-};
-const dismissIntroModal = () => {
-  showIntroModal.value = false;
-};
 const floatingPos = ref({ x: 150, y: 150 });
 const floatingStyle = ref({ top: "150px", left: "150px" });
-let dragMoveHandler = null;
-let dragUpHandler = null;
-let debounceTimer = null;
-let latestRunId = 0;
-const introSeenKey = "jsonata_intro_seen_v1";
 
 const startDrag = (e) => {
   if (e.target.closest(".floating-header")) {
     const startX = e.clientX - floatingPos.value.x;
     const startY = e.clientY - floatingPos.value.y;
-    dragMoveHandler = (m) => {
+    const move = (m) => {
       floatingPos.value.x = m.clientX - startX;
       floatingPos.value.y = m.clientY - startY;
       floatingStyle.value = {
@@ -329,34 +223,64 @@ const startDrag = (e) => {
         left: `${floatingPos.value.x}px`,
       };
     };
-    dragUpHandler = () => {
-      document.removeEventListener("mousemove", dragMoveHandler);
-      document.removeEventListener("mouseup", dragUpHandler);
-      dragMoveHandler = null;
-      dragUpHandler = null;
+    const up = () => {
+      document.removeEventListener("mousemove", move);
+      document.removeEventListener("mouseup", up);
     };
-    document.addEventListener("mousemove", dragMoveHandler);
-    document.addEventListener("mouseup", dragUpHandler);
+    document.addEventListener("mousemove", move);
+    document.addEventListener("mouseup", up);
   }
 };
 
+const initWorker = () => {
+  const workerCode = `
+    const jsonata = ${jsonata.toString()};
+    self.onmessage = function(e) {
+      const { jsonString, expression } = e.data;
+      try {
+        const data = JSON.parse(jsonString);
+        const query = jsonata(expression);
+        const res = query.evaluate(data);
+        self.postMessage({ success: true, result: JSON.stringify(res, null, 2) });
+      } catch (err) {
+        self.postMessage({ success: false, error: err.message });
+      }
+    };
+  `;
+  const blob = new Blob([workerCode], { type: "application/javascript" });
+  worker = new Worker(URL.createObjectURL(blob));
+  worker.onmessage = (e) => {
+    isLoading.value = false;
+    if (e.data.success) {
+      result.value = e.data.result;
+      resultEditor?.setValue(result.value);
+      error.value = null;
+    } else {
+      error.value = e.data.error;
+    }
+  };
+};
+
 const runQuery = async () => {
-  const runId = ++latestRunId;
   const trimmed = inputData.value.trim();
   if (!trimmed || !expression.value) {
     error.value = null;
-    result.value = "";
-    resultEditor?.setValue("");
     return;
   }
   try {
-    const sourceJson = JSON.parse(trimmed);
-    const query = jsonata(expression.value);
-    const output = await query.evaluate(sourceJson);
-    if (runId !== latestRunId) return;
-    error.value = null;
-    result.value = JSON.stringify(output, null, 2);
-    resultEditor?.setValue(result.value);
+    if (trimmed.length < 500000) {
+      const sourceJson = JSON.parse(trimmed);
+      const query = jsonata(expression.value);
+      const output = await query.evaluate(sourceJson);
+      result.value = JSON.stringify(output, null, 2);
+      resultEditor?.setValue(result.value);
+      error.value = null;
+      isLoading.value = false;
+    } else {
+      isLoading.value = true;
+      loadingMessage.value = "Transforming Large Data...";
+      worker.postMessage({ jsonString: trimmed, expression: expression.value });
+    }
 
     if (expression.value !== "$" && !history.value.includes(expression.value)) {
       history.value.unshift(expression.value);
@@ -364,119 +288,110 @@ const runQuery = async () => {
       localStorage.setItem("jsonata_history_v3", JSON.stringify(history.value));
     }
   } catch (e) {
-    if (runId !== latestRunId) return;
-    if (trimmed.startsWith("<")) {
-      errorSource.value = "input";
-      error.value = "XML detected: Convert it via More Options.";
-    } else if (e.message.includes("JSON")) {
-      errorSource.value = "input";
-      error.value = e.message;
-    } else {
-      errorSource.value = "jsonata";
-      error.value = e.message;
-    }
+    error.value = e.message;
     result.value = "";
     resultEditor?.setValue("");
+    isLoading.value = false;
   }
 };
 
-const scheduleQuery = () => {
-  if (debounceTimer) clearTimeout(debounceTimer);
-  debounceTimer = setTimeout(() => {
-    runQuery();
-  }, 200);
-};
+let debounceTimer, schemaTimer;
+watch(inputData, (newVal) => {
+  clearTimeout(schemaTimer);
+  schemaTimer = setTimeout(() => {
+    try {
+      cachedSchema.value = JSON.parse(newVal);
+    } catch {
+      cachedSchema.value = null;
+    }
+  }, 1000);
+});
 
-const initQueryEditor = async (container) => {
-  if (!container || !monacoInstance) return;
-  if (queryEditor) queryEditor.dispose();
-  queryEditor = monacoInstance.editor.create(container, {
-    theme: isDark.value ? "vs-dark" : "vs-light",
-    value: expression.value,
-    language: "javascript",
-    automaticLayout: true,
-    minimap: { enabled: false },
-    fontSize: 13,
-    lineNumbers: "off",
-    suggest: {
-      enabled: true,
-    },
-    quickSuggestions: {
-      other: true,
-      comments: false,
-      strings: false,
-    },
-  });
-  queryEditor.onDidChangeModelContent(() => {
-    expression.value = queryEditor.getValue();
-  });
+watch([inputData, expression], () => {
+  clearTimeout(debounceTimer);
+  debounceTimer = setTimeout(runQuery, 600);
+});
+
+const getDynamicSuggestions = (pathText, range) => {
+  if (!cachedSchema.value) return [];
+  const parts = pathText.split(".").filter((p) => p !== "" && p !== "$");
+  let current = cachedSchema.value;
+
+  try {
+    for (const part of parts) {
+      const cleanKey = part.replace(/`/g, "");
+      if (current && typeof current === "object") {
+        current = Array.isArray(current[cleanKey])
+          ? current[cleanKey][0]
+          : current[cleanKey];
+      } else break;
+    }
+  } catch {
+    current = null;
+  }
+
+  if (!current || typeof current !== "object") return [];
+
+  return Object.keys(current).map((key) => ({
+    label: key,
+    kind: monacoInstance.languages.CompletionItemKind.Field,
+    insertText: key.includes(" ") ? "`" + key + "`" : key,
+    range: range,
+    detail: Array.isArray(current[key]) ? "Array" : typeof current[key],
+  }));
 };
 
 onMounted(async () => {
-  // Always show intro modal on every page load
-  showIntroModal.value = true;
-
-  window.MonacoEnvironment = {
-    getWorker(_, label) {
-      if (label === "json") return new jsonWorker();
-      if (label === "javascript" || label === "typescript") {
-        return new tsWorker();
-      }
-      return new editorWorker();
-    },
-  };
-
-  loader.config({ monaco });
+  initWorker();
   monacoInstance = await loader.init();
 
-  // Register field name autocomplete provider (only once)
   monacoInstance.languages.registerCompletionItemProvider("javascript", {
+    triggerCharacters: ["."],
     provideCompletionItems: (model, position) => {
-      try {
-        const textUntilPosition = model.getValueInRange({
-          startLineNumber: position.lineNumber,
-          startColumn: 1,
-          endLineNumber: position.lineNumber,
-          endColumn: position.column,
-        });
+      const textUntilPosition = model.getValueInRange({
+        startLineNumber: 1,
+        startColumn: 1,
+        endLineNumber: position.lineNumber,
+        endColumn: position.column,
+      });
 
-        const match = textUntilPosition.match(/([a-zA-Z_$][a-zA-Z0-9_$]*)$/);
-        if (!match) return { suggestions: [] };
+      const match = textUntilPosition.match(/[\w.`$]+(\.[\w.`]+)*$/);
+      const fullPath = match ? match[0] : "";
 
-        const word = match[1];
-        const wordLength = word.length;
+      const lastPart = fullPath.split(".").pop() || "";
+      const range = {
+        startLineNumber: position.lineNumber,
+        endLineNumber: position.lineNumber,
+        startColumn: position.column - lastPart.length,
+        endColumn: position.column,
+      };
 
-        let jsonKeys = [];
-        try {
-          const trimmedInput = inputData.value.trim();
-          if (trimmedInput) {
-            const jsonData = JSON.parse(trimmedInput);
-            if (typeof jsonData === "object" && jsonData !== null) {
-              jsonKeys = Array.isArray(jsonData) ? [] : Object.keys(jsonData);
-            }
-          }
-        } catch (e) {
-          return { suggestions: [] };
-        }
+      const suggestions = getDynamicSuggestions(fullPath, range);
 
-        const suggestions = jsonKeys
-          .filter((key) => key.toLowerCase().startsWith(word.toLowerCase()))
-          .map((key) => ({
-            label: key,
-            kind: monacoInstance.languages.CompletionItemKind.Field,
-            insertText: key,
-            range: new monacoInstance.Range(
-              position.lineNumber,
-              position.column - wordLength,
-              position.lineNumber,
-              position.column,
-            ),
-          }));
-
-        return { suggestions };
-      } catch (e) {
-        return { suggestions: [] };
+      if (fullPath.indexOf(".") === -1) {
+        suggestions.push(
+          {
+            label: "$sum",
+            kind: monacoInstance.languages.CompletionItemKind.Function,
+            insertText: "$sum(${1:array})",
+            insertTextRules:
+              monacoInstance.languages.CompletionItemInsertTextRule
+                .InsertAsSnippet,
+            range,
+          },
+          {
+            label: "$count",
+            kind: monacoInstance.languages.CompletionItemKind.Function,
+            insertText: "$count(${1:array})",
+            insertTextRules:
+              monacoInstance.languages.CompletionItemInsertTextRule
+                .InsertAsSnippet,
+            range,
+          },
+        );
       }
+
+      return { suggestions };
     },
   });
 
@@ -484,12 +399,15 @@ onMounted(async () => {
     theme: isDark.value ? "vs-dark" : "vs-light",
     language: "json",
     automaticLayout: true,
-    minimap: { enabled: false },
+    largeFileOptimizations: true,
+    wordWrap: "off",
   });
   inputEditor.onDidChangeModelContent(() => {
     inputData.value = inputEditor.getValue();
   });
+
   initQueryEditor(editorContainer.value);
+
   resultEditor = monacoInstance.editor.create(resultContainer.value, {
     theme: isDark.value ? "vs-dark" : "vs-light",
     language: "json",
@@ -498,35 +416,32 @@ onMounted(async () => {
   });
 });
 
+const initQueryEditor = async (container) => {
+  if (!container || !monacoInstance) return;
+  queryEditor?.dispose();
+  queryEditor = monacoInstance.editor.create(container, {
+    theme: isDark.value ? "vs-dark" : "vs-light",
+    value: expression.value,
+    language: "javascript",
+    automaticLayout: true,
+    minimap: { enabled: false },
+    fontSize: 13,
+    lineNumbers: "off",
+  });
+  queryEditor.onDidChangeModelContent(() => {
+    expression.value = queryEditor.getValue();
+  });
+};
+
 const handleFileUpload = (e) => {
   const file = e.target.files[0];
   if (!file) return;
-  if (file.size > 5 * 1024 * 1024) {
-    errorSource.value = "input";
-    error.value = "File too large. Use a file under 5MB.";
-    showOptions.value = false;
-    e.target.value = "";
-    return;
-  }
   isLoading.value = true;
   const reader = new FileReader();
   reader.onload = (ev) => {
-    inputEditor?.setValue(String(ev.target?.result || ""));
+    inputEditor.setValue(ev.target.result);
     isLoading.value = false;
     showOptions.value = false;
-    e.target.value = "";
-  };
-  reader.onerror = () => {
-    isLoading.value = false;
-    errorSource.value = "input";
-    error.value = "Unable to read the uploaded file.";
-    e.target.value = "";
-  };
-  reader.onabort = () => {
-    isLoading.value = false;
-    errorSource.value = "input";
-    error.value = "File read was canceled.";
-    e.target.value = "";
   };
   reader.readAsText(file);
 };
@@ -535,37 +450,23 @@ const beautifyAndClose = () => {
   try {
     inputEditor.setValue(JSON.stringify(JSON.parse(inputData.value), null, 2));
     error.value = null;
-  } catch {
+  } catch (e) {
     error.value = "Invalid JSON";
-    errorSource.value = "input";
   }
   showOptions.value = false;
 };
 
 const xmlToAndClose = () => {
   try {
-    const xmlText = inputData.value.trim();
-    if (!xmlText) {
-      errorSource.value = "input";
-      error.value = "No XML input to convert.";
-      showOptions.value = false;
-      return;
-    }
-    const validation = XMLValidator.validate(xmlText);
-    if (validation !== true) {
-      throw new Error("Invalid XML");
-    }
-    const parser = new XMLParser({
-      ignoreAttributes: false,
-      attributeNamePrefix: "@",
-      trimValues: true,
-    });
-    const parsedXml = parser.parse(xmlText);
-    inputEditor.setValue(JSON.stringify(parsedXml, null, 2));
+    const cleaned = inputData.value.replace(/<([^>]+)>/g, (m, c) =>
+      c.includes("=") ? m : `<${c.trim().replace(/\s+/g, "_")}>`,
+    );
+    inputEditor.setValue(
+      convert.xml2json(cleaned, { compact: true, spaces: 2 }),
+    );
     error.value = null;
-  } catch {
+  } catch (e) {
     error.value = "XML Error";
-    errorSource.value = "input";
   }
   showOptions.value = false;
 };
@@ -580,25 +481,20 @@ const toggleDetach = async () => {
 
 const toggleThemeAndClose = () => {
   isDark.value = !isDark.value;
-  if (monacoInstance) {
-    monacoInstance.editor.setTheme(isDark.value ? "vs-dark" : "vs-light");
-  }
+  [inputEditor, queryEditor, resultEditor].forEach((ed) => {
+    if (ed)
+      monacoInstance.editor.setTheme(isDark.value ? "vs-dark" : "vs-light");
+  });
   showOptions.value = false;
 };
 
 const copyResult = () => {
-  navigator.clipboard
-    .writeText(result.value)
-    .then(() => {
-      showCopyToast.value = true;
-      setTimeout(() => {
-        showCopyToast.value = false;
-      }, 2000);
-    })
-    .catch(() => {
-      errorSource.value = "input";
-      error.value = "Clipboard permission denied.";
-    });
+  navigator.clipboard.writeText(result.value).then(() => {
+    showCopyToast.value = true;
+    setTimeout(() => {
+      showCopyToast.value = false;
+    }, 2000);
+  });
 };
 
 const clearAndClose = () => {
@@ -606,9 +502,6 @@ const clearAndClose = () => {
     inputEditor.setValue("");
     queryEditor.setValue("$");
     resultEditor.setValue("");
-    inputData.value = "";
-    expression.value = "$";
-    result.value = "";
     error.value = null;
   }
   showOptions.value = false;
@@ -627,15 +520,8 @@ const clearHistory = () => {
 const triggerMonacoResize = () =>
   [inputEditor, queryEditor, resultEditor].forEach((ed) => ed?.layout());
 
-watch([inputData, expression], scheduleQuery);
 onBeforeUnmount(() => {
-  if (debounceTimer) clearTimeout(debounceTimer);
-  if (dragMoveHandler) {
-    document.removeEventListener("mousemove", dragMoveHandler);
-  }
-  if (dragUpHandler) {
-    document.removeEventListener("mouseup", dragUpHandler);
-  }
+  worker?.terminate();
   [inputEditor, queryEditor, resultEditor].forEach((ed) => ed?.dispose());
 });
 </script>
@@ -684,13 +570,6 @@ onBeforeUnmount(() => {
   height: 55px;
   z-index: 1000;
   flex-shrink: 0;
-}
-
-.actions {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
 }
 
 .brand {
@@ -881,124 +760,26 @@ onBeforeUnmount(() => {
   word-break: break-all;
 }
 
-.intro-modal-box {
-  width: 420px;
-  background: var(--bg-pane);
-  border-radius: 12px;
-  border: 1px solid var(--border);
-  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
-  overflow: hidden;
-}
-
-.intro-header {
-  padding: 24px;
-  border-bottom: 1px solid var(--border);
-  background: linear-gradient(135deg, var(--accent), #0a58ca);
-  color: white;
-}
-
-.intro-header h5 {
-  margin: 0;
-  font-size: 1.2rem;
-  font-weight: 600;
-}
-
-.intro-content {
-  padding: 24px;
-  text-align: center;
-}
-
-.intro-content p {
-  margin: 0 0 12px 0;
-  font-size: 0.95rem;
-  color: var(--text-main);
-  line-height: 1.5;
-}
-
-.intro-content p:last-of-type {
-  margin-bottom: 20px;
-}
-
-.intro-button-group {
-  display: flex;
-  gap: 12px;
-  justify-content: center;
-}
-
-.intro-link-btn,
-.intro-skip-btn {
-  padding: 10px 20px;
-  border-radius: 6px;
-  font-size: 0.9rem;
-  font-weight: 600;
-  cursor: pointer;
-  border: none;
-  transition: all 0.2s;
-  text-decoration: none;
-  display: inline-block;
-}
-
-.intro-link-btn {
-  background: var(--accent);
-  color: white;
-}
-
-.intro-link-btn:hover {
-  opacity: 0.9;
-}
-
-.intro-skip-btn {
-  background: var(--card-bg);
-  color: var(--text-main);
-  border: 1px solid var(--border);
-}
-
-.intro-skip-btn:hover {
-  background: var(--border);
-}
-
 .btn {
-  background: linear-gradient(180deg, var(--bg-pane), var(--card-bg));
+  background: var(--bg-pane);
   color: var(--text-main);
   border: 1px solid var(--border);
-  padding: 7px 14px;
+  padding: 6px 14px;
   cursor: pointer;
-  border-radius: 8px;
+  border-radius: 6px;
   font-size: 0.8rem;
-  margin-left: 0;
-  font-weight: 600;
-  letter-spacing: 0.01em;
-  transition:
-    background 0.2s,
-    border-color 0.2s,
-    transform 0.08s,
-    box-shadow 0.2s;
+  margin-left: 6px;
+  transition: 0.2s;
 }
 
 .btn:hover {
-  border-color: var(--accent);
-  box-shadow: 0 6px 14px rgba(13, 110, 253, 0.16);
-}
-
-.btn:active {
-  transform: translateY(1px);
-}
-
-.btn:focus-visible,
-.btn-copy-top:focus-visible,
-.mini-btn:focus-visible,
-.modal-close-btn:focus-visible,
-.clear-err-btn:focus-visible,
-.social-link-btn:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+  background: var(--card-bg);
 }
 
 .active-btn {
   background: #198754 !important;
   color: white !important;
   border-color: #198754 !important;
-  box-shadow: 0 8px 18px rgba(25, 135, 84, 0.28);
 }
 
 .result-header {
@@ -1018,25 +799,13 @@ onBeforeUnmount(() => {
 }
 
 .btn-copy-top {
-  background: linear-gradient(180deg, #2fa769, #198754);
+  background: #198754;
   color: white;
-  border: 1px solid #198754;
-  padding: 6px 12px;
-  border-radius: 8px;
+  border: none;
+  padding: 4px 12px;
+  border-radius: 4px;
   font-size: 0.75rem;
-  font-weight: 600;
   cursor: pointer;
-  transition:
-    transform 0.08s,
-    box-shadow 0.2s;
-}
-
-.btn-copy-top:hover {
-  box-shadow: 0 8px 18px rgba(25, 135, 84, 0.28);
-}
-
-.btn-copy-top:active {
-  transform: translateY(1px);
 }
 
 .fade-enter-active,
@@ -1084,127 +853,10 @@ onBeforeUnmount(() => {
   color: white;
 }
 
-.dropdown-item.text-danger {
-  color: #dc3545;
-}
-
-.dropdown-item.text-danger:hover {
-  background: #dc3545;
-  color: #fff;
-}
-
 .dropdown-divider {
   height: 1px;
   background: var(--border);
   margin: 4px 0;
-}
-
-.social-link-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 10px;
-  background: #0a66c2;
-  border: 1px solid #0a66c2;
-  color: #fff;
-  font-weight: 700;
-  font-family: "Segoe UI", Arial, sans-serif;
-  font-size: 0.95rem;
-  text-decoration: none;
-  transition:
-    transform 0.08s,
-    box-shadow 0.2s,
-    background 0.2s;
-}
-
-.social-link-btn:hover {
-  background: #0059a8;
-  box-shadow: 0 8px 16px rgba(10, 102, 194, 0.3);
-}
-
-.social-link-btn:active {
-  transform: translateY(1px);
-}
-
-.mini-btn,
-.modal-close-btn,
-.floating-close-btn,
-.clear-err-btn {
-  border: 1px solid transparent;
-  border-radius: 8px;
-  font-weight: 600;
-  cursor: pointer;
-  transition:
-    background 0.2s,
-    color 0.2s,
-    border-color 0.2s,
-    transform 0.08s;
-}
-
-.mini-btn {
-  background: linear-gradient(180deg, var(--bg-pane), var(--card-bg));
-  color: var(--text-main);
-  border-color: var(--border);
-  padding: 6px 10px;
-  font-size: 0.75rem;
-}
-
-.mini-btn:hover {
-  border-color: var(--accent);
-  color: var(--accent);
-}
-
-.mini-btn:active,
-.modal-close-btn:active,
-.floating-close-btn:active,
-.clear-err-btn:active {
-  transform: translateY(1px);
-}
-
-.modal-close-btn,
-.floating-close-btn,
-.clear-err-btn {
-  width: 28px;
-  height: 28px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-  line-height: 1;
-}
-
-.modal-close-btn {
-  background: transparent;
-  color: var(--text-main);
-  border-color: var(--border);
-}
-
-.modal-close-btn:hover {
-  background: var(--card-bg);
-  border-color: var(--accent);
-  color: var(--accent);
-}
-
-.floating-close-btn {
-  background: rgba(255, 255, 255, 0.15);
-  color: #fff;
-  border-color: rgba(255, 255, 255, 0.4);
-}
-
-.floating-close-btn:hover {
-  background: rgba(255, 255, 255, 0.24);
-}
-
-.clear-err-btn {
-  background: rgba(255, 255, 255, 0.2);
-  color: #fff;
-  border-color: rgba(255, 255, 255, 0.35);
-}
-
-.clear-err-btn:hover {
-  background: rgba(255, 255, 255, 0.3);
 }
 
 .loading-overlay {
@@ -1241,84 +893,5 @@ onBeforeUnmount(() => {
 
 :deep(.splitpanes__splitter:hover) {
   background-color: var(--accent);
-}
-
-@media (max-width: 1024px) {
-  .brand {
-    font-size: 0.85rem;
-  }
-
-  .nav-error-center {
-    max-width: 280px;
-    margin: 0 0.75rem;
-  }
-
-  .btn {
-    padding: 6px 10px;
-    font-size: 0.75rem;
-  }
-
-  .floating-editor {
-    width: min(90vw, 560px);
-    height: min(70vh, 420px);
-  }
-}
-
-@media (max-width: 768px) {
-  .toolbar {
-    height: auto;
-    min-height: 55px;
-    gap: 8px;
-    flex-wrap: wrap;
-    padding: 8px;
-  }
-
-  .brand {
-    order: 1;
-    flex: 1 1 auto;
-  }
-
-  .actions {
-    order: 2;
-    width: 100%;
-    justify-content: flex-end;
-    flex-wrap: wrap;
-  }
-
-  .nav-error-center {
-    order: 3;
-    max-width: 100%;
-    margin: 0;
-    flex-basis: 100%;
-  }
-
-  .workspace {
-    height: calc(100vh - 95px);
-  }
-
-  .history-modal {
-    width: min(92vw, 550px);
-    max-height: 78vh;
-  }
-
-  .intro-modal-box {
-    width: min(90vw, 420px);
-  }
-
-  .intro-button-group {
-    flex-direction: column;
-  }
-
-  .intro-link-btn,
-  .intro-skip-btn {
-    width: 100%;
-  }
-
-  .floating-editor {
-    left: 5vw !important;
-    top: 12vh !important;
-    width: 90vw;
-    height: 68vh;
-  }
 }
 </style>
