@@ -60,13 +60,18 @@
                 🔄 XML ➔ JSON
               </button>
               <div class="dropdown-divider"></div>
-              <button @click="saveWorkspace" class="dropdown-item">
+              <button
+                @click="saveWorkspace"
+                class="dropdown-item"
+                title="Save the current input, expression, and theme in this browser on this device."
+              >
                 💾 Save Workspace
               </button>
               <button
                 @click="loadWorkspace"
                 class="dropdown-item"
                 :disabled="!hasSavedWorkspace"
+                title="Restore the saved input, expression, and theme. This replaces the current workspace."
               >
                 📂 Load Saved Workspace
               </button>
@@ -74,6 +79,7 @@
                 @click="deleteWorkspace"
                 class="dropdown-item"
                 :disabled="!hasSavedWorkspace"
+                title="Permanently remove the saved workspace from this browser. Current editor contents stay unchanged."
               >
                 🗑️ Delete Saved Workspace
               </button>
@@ -903,6 +909,10 @@ onBeforeUnmount(() => {
   background: var(--bg-pane);
   font-size: 0.75rem;
   cursor: pointer;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease;
 }
 
 .examples-button:hover {
@@ -1047,6 +1057,10 @@ onBeforeUnmount(() => {
   border: 1px solid var(--border);
   border-radius: 8px;
   cursor: pointer;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease;
 }
 
 .example-card:hover {
@@ -1175,6 +1189,10 @@ onBeforeUnmount(() => {
   font-size: 0.85rem;
   cursor: pointer;
   display: block;
+  transition:
+    background-color 160ms ease,
+    color 160ms ease,
+    opacity 160ms ease;
 }
 
 .dropdown-item:hover {
