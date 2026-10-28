@@ -60,6 +60,30 @@
                 🔄 XML ➔ JSON
               </button>
               <div class="dropdown-divider"></div>
+              <button @click="saveWorkspace" class="dropdown-item">
+                💾 Save Workspace
+              </button>
+              <button
+                @click="loadWorkspace"
+                class="dropdown-item"
+                :disabled="!hasSavedWorkspace"
+              >
+                📂 Load Saved Workspace
+              </button>
+              <button
+                @click="deleteWorkspace"
+                class="dropdown-item"
+                :disabled="!hasSavedWorkspace"
+              >
+                🗑️ Delete Saved Workspace
+              </button>
+              <div class="workspace-note">
+                Saved only in this browser on this device.
+              </div>
+              <div v-if="workspaceStatus" class="workspace-status">
+                {{ workspaceStatus }}
+              </div>
+              <div class="dropdown-divider"></div>
               <button @click="clearAndClose" class="dropdown-item text-danger">
                 🗑️ Clear All
               </button>
@@ -78,7 +102,12 @@
       </pane>
       <pane v-if="!isDetached" min-size="15">
         <div class="pane-content">
-          <label class="section-label">JSONATA Expression</label>
+          <div class="query-header">
+            <label class="section-label">JSONATA Expression</label>
+            <button class="examples-button" @click="showExamplesModal = true">
+              ✨ Examples
+            </button>
+          </div>
           <div ref="editorContainer" class="editor-box"></div>
         </div>
       </pane>
@@ -116,6 +145,63 @@
         <div ref="detachedEditorContainer" class="editor-box-floating"></div>
       </div>
     </div>
+
+    <transition name="fade">
+      <div
+        v-if="showExamplesModal"
+        class="modal-overlay"
+        @click.self="showExamplesModal = false"
+      >
+        <div
+          class="examples-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="examples-title"
+        >
+          <div class="modal-header">
+            <div>
+              <h5 id="examples-title" class="m-0">JSONata Examples</h5>
+              <p class="modal-description">
+                Choose an example to put its expression in the editor.
+              </p>
+            </div>
+            <button
+              @click="showExamplesModal = false"
+              class="modal-close-btn"
+              aria-label="Close examples"
+            >
+              ×
+            </button>
+          </div>
+          <div class="examples-search">
+            <input
+              v-model="exampleSearch"
+              type="search"
+              placeholder="Search examples..."
+              aria-label="Search JSONata examples"
+            />
+          </div>
+          <div class="modal-body examples-list">
+            <div v-if="!filteredExamples.length" class="empty-state">
+              No matching examples
+            </div>
+            <button
+              v-for="example in filteredExamples"
+              :key="example.title"
+              class="example-card"
+              @click="useExample(example)"
+            >
+              <span class="example-card-heading">
+                <strong>{{ example.title }}</strong>
+                <span class="example-category">{{ example.category }}</span>
+              </span>
+              <span class="example-description">{{ example.description }}</span>
+              <code class="example-expression">{{ example.expression }}</code>
+            </button>
+          </div>
+        </div>
+      </div>
+    </transition>
 
     <transition name="fade">
       <div
@@ -157,6 +243,7 @@ import {
   watch,
   nextTick,
   onBeforeUnmount,
+  computed,
 } from "vue";
 import { Splitpanes, Pane } from "splitpanes";
 import "splitpanes/dist/splitpanes.css";
@@ -171,8 +258,12 @@ const isDetached = ref(false);
 const isLoading = ref(false);
 const loadingMessage = ref("Processing...");
 const showHistoryModal = ref(false);
+const showExamplesModal = ref(false);
 const showOptions = ref(false);
 const showCopyToast = ref(false);
+const exampleSearch = ref("");
+const workspaceStatus = ref("");
+const hasSavedWorkspace = ref(false);
 const inputData = ref("");
 const expression = ref("$");
 const result = ref("");
@@ -180,6 +271,70 @@ const error = ref(null);
 const history = ref(
   JSON.parse(localStorage.getItem("jsonata_history_v3") || "[]"),
 );
+
+const WORKSPACE_STORAGE_KEY = "jsonata_workspace_v1";
+const examples = [
+  {
+    title: "Access a nested field",
+    category: "Fields",
+    description: "Read a value from a nested object.",
+    expression: "customer.name",
+  },
+  {
+    title: "Filter an array",
+    category: "Arrays",
+    description: "Keep items whose price is greater than 20.",
+    expression: "items[price > 20]",
+  },
+  {
+    title: "Select a field from each item",
+    category: "Arrays",
+    description: "Return the name from every item.",
+    expression: "items.name",
+  },
+  {
+    title: "Calculate a total",
+    category: "Functions",
+    description: "Add the prices from an items array.",
+    expression: "$sum(items.price)",
+  },
+  {
+    title: "Count items",
+    category: "Functions",
+    description: "Count the entries in an items array.",
+    expression: "$count(items)",
+  },
+  {
+    title: "Build a summary object",
+    category: "Objects",
+    description: "Return item count and total price together.",
+    expression: '{ "count": $count(items), "total": $sum(items.price) }',
+  },
+  {
+    title: "Get unique values",
+    category: "Functions",
+    description: "Return each distinct category from the items.",
+    expression: "$distinct(items.category)",
+  },
+  {
+    title: "Uppercase text",
+    category: "Strings",
+    description: "Convert a nested name to uppercase.",
+    expression: "$uppercase(customer.name)",
+  },
+];
+const filteredExamples = computed(() => {
+  const search = exampleSearch.value.trim().toLowerCase();
+  if (!search) return examples;
+  return examples.filter((example) =>
+    [
+      example.title,
+      example.category,
+      example.description,
+      example.expression,
+    ].some((value) => value.toLowerCase().includes(search)),
+  );
+});
 
 const cachedSchema = ref(null);
 
@@ -351,6 +506,7 @@ const getDynamicSuggestions = (pathText, range) => {
 onMounted(() => {
   initWorker();
   monacoInstance = monaco;
+  hasSavedWorkspace.value = localStorage.getItem(WORKSPACE_STORAGE_KEY) !== null;
 
   monacoInstance.languages.registerCompletionItemProvider("javascript", {
     triggerCharacters: ["."],
@@ -495,6 +651,78 @@ const toggleThemeAndClose = () => {
       monacoInstance.editor.setTheme(isDark.value ? "vs-dark" : "vs-light");
   });
   showOptions.value = false;
+};
+
+const useExample = (example) => {
+  queryEditor?.setValue(example.expression);
+  expression.value = example.expression;
+  exampleSearch.value = "";
+  showExamplesModal.value = false;
+};
+
+const saveWorkspace = () => {
+  try {
+    localStorage.setItem(
+      WORKSPACE_STORAGE_KEY,
+      JSON.stringify({
+        version: 1,
+        input: inputEditor?.getValue() ?? inputData.value,
+        expression: queryEditor?.getValue() ?? expression.value,
+        isDark: isDark.value,
+      }),
+    );
+    hasSavedWorkspace.value = true;
+    workspaceStatus.value = "Workspace saved on this device.";
+    error.value = null;
+  } catch (e) {
+    workspaceStatus.value = "";
+    error.value = `Could not save workspace: ${e.message}`;
+  }
+};
+
+const loadWorkspace = () => {
+  if (!hasSavedWorkspace.value) return;
+  if (!confirm("Load the saved workspace? Current content will be replaced."))
+    return;
+
+  try {
+    const saved = JSON.parse(localStorage.getItem(WORKSPACE_STORAGE_KEY));
+    if (
+      saved?.version !== 1 ||
+      typeof saved.input !== "string" ||
+      typeof saved.expression !== "string" ||
+      typeof saved.isDark !== "boolean"
+    ) {
+      throw new Error("Saved workspace has an invalid format.");
+    }
+
+    inputData.value = saved.input;
+    expression.value = saved.expression;
+    inputEditor?.setValue(saved.input);
+    queryEditor?.setValue(saved.expression);
+    isDark.value = saved.isDark;
+    monacoInstance.editor.setTheme(isDark.value ? "vs-dark" : "vs-light");
+    error.value = null;
+    workspaceStatus.value = "Workspace loaded.";
+  } catch (e) {
+    error.value = `Could not load workspace: ${e.message}`;
+    workspaceStatus.value = "";
+  }
+};
+
+const deleteWorkspace = () => {
+  if (!hasSavedWorkspace.value) return;
+  if (!confirm("Delete the workspace saved on this device?")) return;
+
+  try {
+    localStorage.removeItem(WORKSPACE_STORAGE_KEY);
+    hasSavedWorkspace.value = false;
+    workspaceStatus.value = "Saved workspace deleted.";
+    error.value = null;
+  } catch (e) {
+    error.value = `Could not delete saved workspace: ${e.message}`;
+    workspaceStatus.value = "";
+  }
 };
 
 const copyResult = () => {
@@ -661,6 +889,26 @@ onBeforeUnmount(() => {
   margin-bottom: 8px;
 }
 
+.query-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+
+.examples-button {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 4px 8px;
+  color: var(--text-main);
+  background: var(--bg-pane);
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.examples-button:hover {
+  background: var(--card-bg);
+}
+
 .editor-box {
   flex: 1;
   border: 1px solid var(--border);
@@ -737,6 +985,17 @@ onBeforeUnmount(() => {
   border: 1px solid var(--border);
 }
 
+.examples-modal {
+  width: min(680px, calc(100vw - 32px));
+  max-height: 80vh;
+  background: var(--bg-pane);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
 .modal-header {
   padding: 15px;
   border-bottom: 1px solid var(--border);
@@ -745,9 +1004,73 @@ onBeforeUnmount(() => {
   align-items: center;
 }
 
+.modal-description {
+  margin: 6px 0 0;
+  color: #6c757d;
+  font-size: 0.85rem;
+}
+
 .modal-body {
   padding: 10px;
   overflow-y: auto;
+}
+
+.examples-search {
+  padding: 10px 12px 0;
+}
+
+.examples-search input {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 9px 10px;
+  color: var(--text-main);
+  background: var(--bg-main);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.examples-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.example-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  padding: 12px;
+  text-align: left;
+  color: var(--text-main);
+  background: var(--card-bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.example-card:hover {
+  border-color: var(--accent);
+}
+
+.example-card-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.example-category {
+  color: #6c757d;
+  font-size: 0.75rem;
+}
+
+.example-description {
+  font-size: 0.85rem;
+}
+
+.example-expression {
+  overflow-wrap: anywhere;
+  font-size: 0.8rem;
 }
 
 .history-card {
@@ -835,7 +1158,7 @@ onBeforeUnmount(() => {
   background: var(--bg-pane);
   border: 1px solid var(--border);
   border-radius: 8px;
-  min-width: 180px;
+  min-width: 220px;
   box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3);
   z-index: 2000;
   padding: 4px 0;
@@ -857,6 +1180,22 @@ onBeforeUnmount(() => {
 .dropdown-item:hover {
   background: var(--accent);
   color: white;
+}
+
+.dropdown-item:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.workspace-note,
+.workspace-status {
+  padding: 4px 15px;
+  color: #6c757d;
+  font-size: 0.72rem;
+}
+
+.workspace-status {
+  color: var(--accent);
 }
 
 .dropdown-divider {

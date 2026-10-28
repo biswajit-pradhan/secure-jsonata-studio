@@ -2,6 +2,12 @@
 
 This template should help get you started developing with Vue 3 in Vite.
 
+## Features
+
+- Searchable JSONata expression examples are available beside the expression editor.
+- Use **Options → Save Workspace** to save the current input, expression, and theme in this browser on this device. Saving is explicit; nothing is sent to a workspace API. Use **Load Saved Workspace** or **Delete Saved Workspace** to manage it.
+- Recent query history is also kept in this browser's local storage.
+
 ## Recommended IDE Setup
 
 [VS Code](https://code.visualstudio.com/) + [Vue (Official)](https://marketplace.visualstudio.com/items?itemName=Vue.volar) (and disable Vetur).
