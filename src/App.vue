@@ -12,7 +12,7 @@
     <header class="toolbar">
       <div class="brand">SECURE JSONATA STUDIO</div>
 
-      <div v-if="error" :class="['nav-error-center', errorSourceClass]">
+      <div v-if="error" class="nav-error-center err-query">
         <span class="error-icon">⚡</span>
         <div class="error-scroll-container">
           <div class="error-scroll-text">
@@ -157,11 +157,12 @@ import {
   watch,
   nextTick,
   onBeforeUnmount,
-  computed,
 } from "vue";
 import { Splitpanes, Pane } from "splitpanes";
 import "splitpanes/dist/splitpanes.css";
-import loader from "@monaco-editor/loader";
+import * as monaco from "monaco-editor/esm/vs/editor/editor.api";
+import "monaco-editor/esm/vs/basic-languages/javascript/javascript.contribution";
+import "monaco-editor/esm/vs/language/json/monaco.contribution";
 import jsonata from "jsonata";
 import convert from "xml-js";
 
@@ -176,12 +177,8 @@ const inputData = ref("");
 const expression = ref("$");
 const result = ref("");
 const error = ref(null);
-const errorSource = ref("");
 const history = ref(
   JSON.parse(localStorage.getItem("jsonata_history_v3") || "[]"),
-);
-const errorSourceClass = computed(() =>
-  errorSource.value === "input" ? "err-input" : "err-query",
 );
 
 const cachedSchema = ref(null);
@@ -192,6 +189,8 @@ const resultContainer = ref(null);
 const detachedEditorContainer = ref(null);
 let inputEditor, queryEditor, resultEditor, monacoInstance;
 let worker = null;
+const LARGE_INPUT_THRESHOLD = 500000;
+let latestRunId = 0;
 
 const vClickOutside = {
   mounted(el, binding) {
@@ -233,23 +232,11 @@ const startDrag = (e) => {
 };
 
 const initWorker = () => {
-  const workerCode = `
-    const jsonata = ${jsonata.toString()};
-    self.onmessage = function(e) {
-      const { jsonString, expression } = e.data;
-      try {
-        const data = JSON.parse(jsonString);
-        const query = jsonata(expression);
-        const res = query.evaluate(data);
-        self.postMessage({ success: true, result: JSON.stringify(res, null, 2) });
-      } catch (err) {
-        self.postMessage({ success: false, error: err.message });
-      }
-    };
-  `;
-  const blob = new Blob([workerCode], { type: "application/javascript" });
-  worker = new Worker(URL.createObjectURL(blob));
+  worker = new Worker(new URL("./jsonata.worker.js", import.meta.url), {
+    type: "module",
+  });
   worker.onmessage = (e) => {
+    if (e.data.requestId !== latestRunId) return;
     isLoading.value = false;
     if (e.data.success) {
       result.value = e.data.result;
@@ -257,29 +244,43 @@ const initWorker = () => {
       error.value = null;
     } else {
       error.value = e.data.error;
+      result.value = "";
+      resultEditor?.setValue("");
     }
+  };
+  worker.onerror = (e) => {
+    isLoading.value = false;
+    error.value = e.message || "Large-data processing failed";
+    result.value = "";
+    resultEditor?.setValue("");
   };
 };
 
-const runQuery = async () => {
+const runQuery = async (requestId) => {
   const trimmed = inputData.value.trim();
   if (!trimmed || !expression.value) {
     error.value = null;
+    isLoading.value = false;
     return;
   }
   try {
-    if (trimmed.length < 500000) {
+    if (trimmed.length < LARGE_INPUT_THRESHOLD) {
       const sourceJson = JSON.parse(trimmed);
       const query = jsonata(expression.value);
       const output = await query.evaluate(sourceJson);
-      result.value = JSON.stringify(output, null, 2);
+      if (requestId !== latestRunId) return;
+      result.value = JSON.stringify(output, null, 2) ?? "undefined";
       resultEditor?.setValue(result.value);
       error.value = null;
       isLoading.value = false;
     } else {
       isLoading.value = true;
       loadingMessage.value = "Transforming Large Data...";
-      worker.postMessage({ jsonString: trimmed, expression: expression.value });
+      worker.postMessage({
+        jsonString: trimmed,
+        expression: expression.value,
+        requestId,
+      });
     }
 
     if (expression.value !== "$" && !history.value.includes(expression.value)) {
@@ -288,6 +289,7 @@ const runQuery = async () => {
       localStorage.setItem("jsonata_history_v3", JSON.stringify(history.value));
     }
   } catch (e) {
+    if (requestId !== latestRunId) return;
     error.value = e.message;
     result.value = "";
     resultEditor?.setValue("");
@@ -298,6 +300,10 @@ const runQuery = async () => {
 let debounceTimer, schemaTimer;
 watch(inputData, (newVal) => {
   clearTimeout(schemaTimer);
+  if (newVal.length >= LARGE_INPUT_THRESHOLD) {
+    cachedSchema.value = null;
+    return;
+  }
   schemaTimer = setTimeout(() => {
     try {
       cachedSchema.value = JSON.parse(newVal);
@@ -309,7 +315,8 @@ watch(inputData, (newVal) => {
 
 watch([inputData, expression], () => {
   clearTimeout(debounceTimer);
-  debounceTimer = setTimeout(runQuery, 600);
+  const requestId = ++latestRunId;
+  debounceTimer = setTimeout(() => runQuery(requestId), 600);
 });
 
 const getDynamicSuggestions = (pathText, range) => {
@@ -341,9 +348,9 @@ const getDynamicSuggestions = (pathText, range) => {
   }));
 };
 
-onMounted(async () => {
+onMounted(() => {
   initWorker();
-  monacoInstance = await loader.init();
+  monacoInstance = monaco;
 
   monacoInstance.languages.registerCompletionItemProvider("javascript", {
     triggerCharacters: ["."],
@@ -413,10 +420,12 @@ onMounted(async () => {
     language: "json",
     readOnly: true,
     automaticLayout: true,
+    largeFileOptimizations: true,
+    wordWrap: "off",
   });
 });
 
-const initQueryEditor = async (container) => {
+const initQueryEditor = (container) => {
   if (!container || !monacoInstance) return;
   queryEditor?.dispose();
   queryEditor = monacoInstance.editor.create(container, {
@@ -474,7 +483,7 @@ const xmlToAndClose = () => {
 const toggleDetach = async () => {
   isDetached.value = !isDetached.value;
   await nextTick();
-  await initQueryEditor(
+  initQueryEditor(
     isDetached.value ? detachedEditorContainer.value : editorContainer.value,
   );
 };
@@ -521,6 +530,8 @@ const triggerMonacoResize = () =>
   [inputEditor, queryEditor, resultEditor].forEach((ed) => ed?.layout());
 
 onBeforeUnmount(() => {
+  clearTimeout(debounceTimer);
+  clearTimeout(schemaTimer);
   worker?.terminate();
   [inputEditor, queryEditor, resultEditor].forEach((ed) => ed?.dispose());
 });
@@ -533,7 +544,6 @@ onBeforeUnmount(() => {
   --text-main: #212529;
   --border: #dee2e6;
   --accent: #0d6efd;
-  --err-input: #dc3545;
   --err-query: #fd7e14;
   --card-bg: #f1f3f5;
 }
@@ -544,7 +554,6 @@ onBeforeUnmount(() => {
   --text-main: #e0e0e0;
   --border: #333;
   --accent: #0d6efd;
-  --err-input: #902727;
   --err-query: #b35900;
   --card-bg: #252525;
 }
@@ -581,7 +590,7 @@ onBeforeUnmount(() => {
 .nav-error-center {
   flex: 1;
   margin: 0 1.5rem;
-  background: var(--err-input);
+  background: var(--err-query);
   color: white;
   border-radius: 6px;
   padding: 0 12px;
@@ -590,10 +599,6 @@ onBeforeUnmount(() => {
   overflow: hidden;
   max-width: 400px;
   height: 32px;
-}
-
-.err-query {
-  background: var(--err-query);
 }
 
 .error-scroll-container {
@@ -838,6 +843,7 @@ onBeforeUnmount(() => {
 
 .dropdown-item {
   width: 100%;
+  box-sizing: border-box;
   text-align: left;
   background: none;
   border: none;
